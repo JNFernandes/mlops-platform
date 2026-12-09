@@ -61,5 +61,5 @@ class ModelAdapter(ABC):
         """Return metrics computed on splits.test."""
 
     @abstractmethod
-    def log_model(self) -> None:
-        """Save the trained model into the active MLflow run (using the right flavor)."""
+    def log_model(self) -> str:
+        """Save the trained model into the active MLflow run. Return its model URI."""

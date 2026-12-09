@@ -28,7 +28,10 @@ def train_and_track(
 ) -> str:
     """Train one model and record everything in MLflow. Returns the run ID."""
     mlflow.set_tracking_uri(settings.mlflow_tracking_uri)
-    mlflow.set_experiment(experiment or dataset.name)
+    name = experiment or dataset.name
+    if mlflow.get_experiment_by_name(name) is None:
+        mlflow.create_experiment(name, artifact_location=f"{settings.mlflow_artifact_uri}/{name}")
+    mlflow.set_experiment(name)
 
     with mlflow.start_run(run_name=model.name) as run:
         # WHAT was trained, on WHICH data, with WHICH code
@@ -43,7 +46,10 @@ def train_and_track(
         model.fit(splits)
         metrics = model.evaluate(splits)
         mlflow.log_metrics(metrics)
-        model.log_model()
+        model_uri = model.log_model()
+        if not model_uri:
+            raise RuntimeError(f"{type(model).__name__}.log_model() must return the model URI")
+        mlflow.set_tag("model_uri", model_uri)
 
         log.info("[%s] run=%s  %s", model.name, run.info.run_id[:8],
                  "  ".join(f"{k}={v:.4f}" for k, v in metrics.items()))
