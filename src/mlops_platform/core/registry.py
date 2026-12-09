@@ -29,6 +29,11 @@ class GateResult:
     reason: str
 
 
+def _client() -> MlflowClient:
+    mlflow.set_tracking_uri(settings.mlflow_tracking_uri)
+    return MlflowClient()
+
+
 def _best_run(client: MlflowClient, run_ids: list[str], metric: str, higher_is_better: bool) -> Run:
     runs = [client.get_run(r) for r in run_ids]
     runs = [r for r in runs if metric in r.data.metrics]
@@ -47,15 +52,10 @@ def _current_champion(client: MlflowClient, model_name: str):
 
 def _run_id_of(client: MlflowClient, mv) -> str | None:
     """Find the training run behind a model version (works with MLflow 2 and 3)."""
-    # 1) our own tag, set on every version registered from now on
     if mv.tags.get("run_id"):
         return mv.tags["run_id"]
-
-    # 2) MLflow 2 style: run_id stored directly on the version
     if mv.run_id:
         return mv.run_id
-
-    # 3) MLflow 3 style: version -> LoggedModel -> the run that created it
     model_id = getattr(mv, "model_id", None)
     if not model_id and mv.source and mv.source.startswith("models:/m-"):
         model_id = mv.source.removeprefix("models:/")
@@ -66,15 +66,12 @@ def _run_id_of(client: MlflowClient, mv) -> str | None:
                 return run_id
         except MlflowException:
             pass
-
-    # 4) Last resort: our tracking code tags each run with its model_uri
     experiment_ids = [e.experiment_id for e in client.search_experiments()]
     runs = client.search_runs(
-        experiment_ids,
-        filter_string=f"tags.model_uri = '{mv.source}'",
-        max_results=1,
+        experiment_ids, filter_string=f"tags.model_uri = '{mv.source}'", max_results=1
     )
     return runs[0].info.run_id if runs else None
+
 
 def promote_best(
     run_ids: list[str],
@@ -84,8 +81,7 @@ def promote_best(
     min_delta: float = 0.0,
 ) -> GateResult:
     """Register the best of `run_ids` and promote it if it beats the champion."""
-    mlflow.set_tracking_uri(settings.mlflow_tracking_uri)
-    client = MlflowClient()
+    client = _client()
 
     # 1. Challenger = best run of this batch
     best = _best_run(client, run_ids, metric, higher_is_better)
@@ -130,15 +126,18 @@ def promote_best(
     return GateResult(promoted, version, score, champ_score, reason)
 
 
+def champion_version(model_name: str) -> str:
+    """Version number currently holding the @champion alias (cheap: no model download)."""
+    return str(_client().get_model_version_by_alias(model_name, CHAMPION).version)
+
+
 def champion_uri(model_name: str) -> str:
     """URI of the current @champion's model files.
 
     The registry tells us WHICH version is champion; we then load it through its own
-    model ID (models:/m-...), the same path MLflow uses when saving. This avoids the
-    registry's download path, which is unreliable with a local file store on Windows.
+    model ID (models:/m-...), the same path MLflow uses when saving.
     """
-    mlflow.set_tracking_uri(settings.mlflow_tracking_uri)
-    client = MlflowClient()
+    client = _client()
     mv = client.get_model_version_by_alias(model_name, CHAMPION)
     if mv.source.startswith("models:/m-"):
         return mv.source
