@@ -23,6 +23,8 @@ from datetime import datetime
 from mlops_platform.config import settings
 from mlops_platform.pipelines.monitoring import check_drift
 
+from prefect import flow, serve
+
 def load_breast_cancer_df() -> pd.DataFrame:
     df = load_breast_cancer(as_frame=True).frame
     df.columns = [c.replace(" ", "_") for c in df.columns]
@@ -78,7 +80,11 @@ def breast_cancer_monitoring(window: int = 100, retrain_on_drift: bool = True) -
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(levelname)s | %(message)s")
     if "serve" in sys.argv:
-        breast_cancer_training.serve(name="nightly", cron="0 2 * * *")
+        # Long-running: training every night at 02:00, drift check every hour
+        serve(
+            breast_cancer_training.to_deployment(name="nightly", cron="0 2 * * *"),
+            breast_cancer_monitoring.to_deployment(name="hourly", cron="0 * * * *"),
+        )
     elif "monitor" in sys.argv:
         breast_cancer_monitoring()
     else:

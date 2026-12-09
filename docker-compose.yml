@@ -1,0 +1,89 @@
+name: mlops-platform
+
+# Shared settings for the Python services that run your code
+x-app: &app
+  build: .
+  image: mlops-platform:latest
+  environment:
+    MLP_MLFLOW_TRACKING_URI: http://mlflow:5000   # talk to the MLflow container, not sqlite
+    PREFECT_API_URL: http://prefect:4200/api
+  volumes:
+    - ./data:/app/data                            # shared: training data + inference log
+
+services:
+  mlflow:
+    build: .
+    image: mlops-platform:latest
+    command: >
+      mlflow server --host 0.0.0.0 --port 5000
+      --backend-store-uri sqlite:////mlflow/mlflow.db
+      --artifacts-destination /mlflow/artifacts
+      --serve-artifacts
+      --allowed-hosts mlflow,mlflow:5000,localhost,localhost:5000,127.0.0.1,127.0.0.1:5000
+    ports: ["5000:5000"]
+    volumes: [mlflow-data:/mlflow]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health')"]
+      interval: 10s
+      retries: 10
+
+  prefect:
+    build: .
+    image: mlops-platform:latest
+    command: prefect server start --host 0.0.0.0 --port 4200
+    environment:
+      PREFECT_HOME: /prefect
+      PREFECT_UI_API_URL: http://localhost:4200/api   # the address YOUR browser uses
+    ports: ["4200:4200"]
+    volumes: [prefect-data:/prefect]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:4200/api/health')"]
+      interval: 10s
+      retries: 10
+
+  pipeline:
+    <<: *app
+    command: python -m mlops_platform.example serve
+    depends_on:
+      mlflow: { condition: service_healthy }
+      prefect: { condition: service_healthy }
+    restart: unless-stopped
+
+  api:
+    <<: *app
+    command: uvicorn mlops_platform.serving.app:app --host 0.0.0.0 --port 8000
+    ports: ["8000:8000"]
+    depends_on:
+      mlflow: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      retries: 10
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:latest
+    volumes:
+      - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    ports: ["9090:9090"]
+    depends_on: [api]
+
+  grafana:
+    image: grafana/grafana:latest
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+    volumes:
+      - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infra/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports: ["3000:3000"]
+    depends_on: [prometheus]
+
+# Named volumes: data survives `docker compose down` (but not `down -v`)
+volumes:
+  mlflow-data:
+  prefect-data:
+  prometheus-data:
+  grafana-data:

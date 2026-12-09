@@ -20,6 +20,19 @@ def _git_commit() -> str:
         return "unknown"
 
 
+def _ensure_experiment(name: str) -> None:
+    if mlflow.get_experiment_by_name(name) is None:
+        if settings.mlflow_tracking_uri.startswith("sqlite"):
+            # Local mode: we choose where model files go (explicit file:/// URI, Windows-safe)
+            mlflow.create_experiment(
+                name, artifact_location=f"{settings.mlflow_artifact_uri}/{name}"
+            )
+        else:
+            # Server mode (Docker): the MLflow server stores the files itself
+            mlflow.create_experiment(name)
+    mlflow.set_experiment(name)
+
+
 def train_and_track(
     dataset: BaseDataset,
     splits: DataSplits,
@@ -28,13 +41,9 @@ def train_and_track(
 ) -> str:
     """Train one model and record everything in MLflow. Returns the run ID."""
     mlflow.set_tracking_uri(settings.mlflow_tracking_uri)
-    name = experiment or dataset.name
-    if mlflow.get_experiment_by_name(name) is None:
-        mlflow.create_experiment(name, artifact_location=f"{settings.mlflow_artifact_uri}/{name}")
-    mlflow.set_experiment(name)
+    _ensure_experiment(experiment or dataset.name)
 
     with mlflow.start_run(run_name=model.name) as run:
-        # WHAT was trained, on WHICH data, with WHICH code
         mlflow.set_tags({
             "model": model.name,
             "dataset": dataset.name,
@@ -46,6 +55,7 @@ def train_and_track(
         model.fit(splits)
         metrics = model.evaluate(splits)
         mlflow.log_metrics(metrics)
+
         model_uri = model.log_model()
         if not model_uri:
             raise RuntimeError(f"{type(model).__name__}.log_model() must return the model URI")
