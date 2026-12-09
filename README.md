@@ -221,19 +221,21 @@ from mlops_platform.pipelines.training import run_training
 from prefect import flow
 
 
-class TurbofanDataset(BaseDataset):          # any data: tables, images, point clouds…
+class TurbofanDataset(BaseDataset):  # any data: tables, images, point clouds…
     name = "turbofan"
-    def ingest(self): ...                    # fetch raw data into data/raw/
-    def validate(self): ...                  # raise ValueError on bad data
-    def split(self) -> DataSplits: ...       # time-based for time series
+
+    def ingest(self): ...  # fetch raw data into data/raw/
+    def validate(self): ...  # raise ValueError on bad data
+    def split(self) -> DataSplits: ...  # time-based for time series
 
 
-class LSTMModel(ModelAdapter):               # any framework
+class LSTMModel(ModelAdapter):  # any framework
     name = "lstm"
+
     def params(self): ...
     def fit(self, splits): ...
-    def evaluate(self, splits): ...          # {"rmse": ...}
-    def log_model(self) -> str: ...          # mlflow.pytorch.log_model(...).model_uri
+    def evaluate(self, splits): ...  # {"rmse": ...}
+    def log_model(self) -> str: ...  # mlflow.pytorch.log_model(...).model_uri
 
 
 @flow(name="turbofan-training")
