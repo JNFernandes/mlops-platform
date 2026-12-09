@@ -10,7 +10,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=ROOT / ".env", env_prefix="MLP_")
 
     data_dir: Path = ROOT / "data"
-    mlflow_tracking_uri: str = f"sqlite:///{ROOT / 'mlflow.db'}"
+    mlflow_tracking_uri: str = f"sqlite:///{(ROOT / 'mlflow.db').as_posix()}"
     test_size: float = 0.2
     random_state: int = 42
 

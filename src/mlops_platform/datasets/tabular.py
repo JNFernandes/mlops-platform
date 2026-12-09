@@ -2,6 +2,7 @@
 import logging
 from collections.abc import Callable
 from typing import Literal
+import hashlib
 
 import pandas as pd
 from pydantic import BaseModel
@@ -81,3 +82,7 @@ class TabularDataset(BaseDataset):
         log.info("[%s] Split (%s) -> train=%d, test=%d",
                  self.name, spec.split_strategy, len(train), len(test))
         return DataSplits(train=self.train_path, test=self.test_path)
+
+    def fingerprint(self) -> str:
+        """md5 of the raw file: same idea as DVC's hash. Changes if any value changes."""
+        return hashlib.md5(self.raw_path.read_bytes()).hexdigest()

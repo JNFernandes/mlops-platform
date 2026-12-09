@@ -6,7 +6,7 @@ so any data type works as long as a class implements them.
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from pathlib import Path
-
+from typing import Any
 
 @dataclass
 class DataSplits:
@@ -35,3 +35,31 @@ class BaseDataset(ABC):
         self.ingest()
         self.validate()
         return self.split()
+
+    def fingerprint(self) -> str:
+        """ID of the exact data version (e.g. a hash). Logged with every training run."""
+        return "unknown"
+
+
+class ModelAdapter(ABC):
+    """Contract for anything trainable: scikit-learn, XGBoost, PyTorch...
+
+    The platform never imports a specific ML library. It only calls these methods.
+    """
+    name: str
+
+    @abstractmethod
+    def params(self) -> dict[str, Any]:
+        """Hyperparameters to record."""
+
+    @abstractmethod
+    def fit(self, splits: DataSplits) -> None:
+        """Train on splits.train."""
+
+    @abstractmethod
+    def evaluate(self, splits: DataSplits) -> dict[str, float]:
+        """Return metrics computed on splits.test."""
+
+    @abstractmethod
+    def log_model(self) -> None:
+        """Save the trained model into the active MLflow run (using the right flavor)."""
