@@ -3,14 +3,17 @@
 The platform (pipelines, tracking, serving) only ever calls these methods,
 so any data type works as long as a class implements them.
 """
+
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+
 @dataclass
 class DataSplits:
     """Where the prepared data ended up. Paths can be CSVs, folders, manifests..."""
+
     train: Path
     test: Path
 
@@ -46,6 +49,7 @@ class ModelAdapter(ABC):
 
     The platform never imports a specific ML library. It only calls these methods.
     """
+
     name: str
 
     @abstractmethod

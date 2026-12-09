@@ -4,6 +4,7 @@ Run:     uv run uvicorn mlops_platform.serving.app:app --port 8000
 Docs:    http://127.0.0.1:8000/docs
 Metrics: http://127.0.0.1:8000/metrics
 """
+
 import asyncio
 import logging
 import threading

@@ -1,4 +1,5 @@
 """Platform-wide settings. Nothing dataset-specific lives here."""
+
 from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -20,7 +21,7 @@ class Settings(BaseSettings):
 
     # Serving
     serve_model_name: str = "breast_cancer"  # which registered model the API serves
-    serve_reload_seconds: int = 30           # how often to check for a new champion
+    serve_reload_seconds: int = 30  # how often to check for a new champion
 
     # Monitoring
     monitoring_dir: Path = ROOT / "data" / "monitoring"

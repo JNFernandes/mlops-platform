@@ -3,6 +3,7 @@
 For each column, Evidently runs a statistical test comparing the two distributions.
 If too many columns changed, the model is seeing a different world than it learned from.
 """
+
 import logging
 from dataclasses import dataclass
 from pathlib import Path
@@ -17,9 +18,9 @@ log = logging.getLogger(__name__)
 @dataclass
 class DriftResult:
     drifted: bool
-    share: float                 # fraction of columns that drifted
+    share: float  # fraction of columns that drifted
     drifted_columns: list[str]
-    report_path: Path            # full visual report (HTML)
+    report_path: Path  # full visual report (HTML)
 
 
 def _column_drifted(method: str, value: float, threshold: float) -> bool:
@@ -51,7 +52,11 @@ def detect_drift(
 
     share = len(drifted_columns) / len(columns)
     result = DriftResult(share >= share_threshold, share, drifted_columns, report_path)
-    log.info("Drift: %d/%d columns (%.0f%%) -> %s",
-             len(drifted_columns), len(columns), share * 100,
-             "DRIFT" if result.drifted else "ok")
+    log.info(
+        "Drift: %d/%d columns (%.0f%%) -> %s",
+        len(drifted_columns),
+        len(columns),
+        share * 100,
+        "DRIFT" if result.drifted else "ok",
+    )
     return result

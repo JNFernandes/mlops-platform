@@ -1,8 +1,9 @@
 """Ready-made BaseDataset for tabular data in a single table."""
+
+import hashlib
 import logging
 from collections.abc import Callable
 from typing import Literal
-import hashlib
 
 import pandas as pd
 from pydantic import BaseModel
@@ -16,6 +17,7 @@ log = logging.getLogger(__name__)
 
 class TabularSpec(BaseModel):
     """Rules describing one tabular dataset."""
+
     target: str = "target"
     task: Literal["classification", "regression"] = "classification"
     allowed_target_values: list[int] | None = [0, 1]  # None = any value
@@ -72,15 +74,22 @@ class TabularDataset(BaseDataset):
         else:
             stratify = df[spec.target] if spec.task == "classification" else None
             train, test = train_test_split(
-                df, test_size=settings.test_size,
-                random_state=settings.random_state, stratify=stratify,
+                df,
+                test_size=settings.test_size,
+                random_state=settings.random_state,
+                stratify=stratify,
             )
 
         self.train_path.parent.mkdir(parents=True, exist_ok=True)
         train.to_csv(self.train_path, index=False)
         test.to_csv(self.test_path, index=False)
-        log.info("[%s] Split (%s) -> train=%d, test=%d",
-                 self.name, spec.split_strategy, len(train), len(test))
+        log.info(
+            "[%s] Split (%s) -> train=%d, test=%d",
+            self.name,
+            spec.split_strategy,
+            len(train),
+            len(test),
+        )
         return DataSplits(train=self.train_path, test=self.test_path)
 
     def fingerprint(self) -> str:

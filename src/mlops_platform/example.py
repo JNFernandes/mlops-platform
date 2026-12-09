@@ -3,27 +3,25 @@
 Run once:        uv run python -m mlops_platform.example
 Serve on cron:   uv run python -m mlops_platform.example serve
 """
+
 import logging
 import sys
+from datetime import datetime
 
 import pandas as pd
-from prefect import flow
+from prefect import flow, serve
 from sklearn.datasets import load_breast_cancer
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
+from mlops_platform.config import settings
 from mlops_platform.datasets.tabular import TabularDataset, TabularSpec
 from mlops_platform.models.sklearn_model import SklearnModel
+from mlops_platform.pipelines.monitoring import check_drift
 from mlops_platform.pipelines.training import run_training
 
-from datetime import datetime
-
-from mlops_platform.config import settings
-from mlops_platform.pipelines.monitoring import check_drift
-
-from prefect import flow, serve
 
 def load_breast_cancer_df() -> pd.DataFrame:
     df = load_breast_cancer(as_frame=True).frame
@@ -76,6 +74,7 @@ def breast_cancer_monitoring(window: int = 100, retrain_on_drift: bool = True) -
     if result.drifted and retrain_on_drift:
         print("Drift detected: starting the training flow")
         breast_cancer_training()
+
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(levelname)s | %(message)s")

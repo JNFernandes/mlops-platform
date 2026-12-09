@@ -1,4 +1,5 @@
 """Load whatever model is currently @champion and predict. Exactly what the API will do."""
+
 import pandas as pd
 
 from mlops_platform.config import settings

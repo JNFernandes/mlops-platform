@@ -1,4 +1,5 @@
 """ModelAdapter for any scikit-learn estimator or Pipeline, on tabular CSV splits."""
+
 from typing import Any, Literal
 
 import mlflow

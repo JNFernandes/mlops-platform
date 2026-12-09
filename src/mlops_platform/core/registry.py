@@ -4,6 +4,7 @@ Flow:  best new run -> registered as a new version (@challenger)
        -> compared with the current @champion
        -> @champion moves to it only if it is better by more than `min_delta`.
 """
+
 import logging
 from dataclasses import dataclass
 
@@ -89,8 +90,15 @@ def promote_best(
     version = mlflow.register_model(best.data.tags["model_uri"], model_name).version
     client.set_model_version_tag(model_name, version, "run_id", best.info.run_id)
     client.set_registered_model_alias(model_name, CHALLENGER, version)
-    log.info("Registered %s v%s (%s, %s=%.4f) as @%s",
-             model_name, version, best.data.tags.get("model"), metric, score, CHALLENGER)
+    log.info(
+        "Registered %s v%s (%s, %s=%.4f) as @%s",
+        model_name,
+        version,
+        best.data.tags.get("model"),
+        metric,
+        score,
+        CHALLENGER,
+    )
 
     # 2. Compare with the champion
     champ = _current_champion(client, model_name)
@@ -110,8 +118,10 @@ def promote_best(
         else:
             gain = score - champ_score if higher_is_better else champ_score - score
             promoted = gain > min_delta
-            reason = (f"{metric} {score:.4f} vs champion v{champ.version} {champ_score:.4f} "
-                      f"(gain {gain:+.4f}, needed > {min_delta})")
+            reason = (
+                f"{metric} {score:.4f} vs champion v{champ.version} {champ_score:.4f} "
+                f"(gain {gain:+.4f}, needed > {min_delta})"
+            )
 
     # 3. Decide, and record the decision on the version itself
     if promoted:
@@ -120,8 +130,9 @@ def promote_best(
     else:
         log.info("REJECTED v%s, champion stays v%s: %s", version, champ.version, reason)
 
-    client.set_model_version_tag(model_name, version, "gate_decision",
-                                 "promoted" if promoted else "rejected")
+    client.set_model_version_tag(
+        model_name, version, "gate_decision", "promoted" if promoted else "rejected"
+    )
     client.set_model_version_tag(model_name, version, "gate_reason", reason)
     return GateResult(promoted, version, score, champ_score, reason)
 

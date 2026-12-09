@@ -1,4 +1,5 @@
 """What the API records about itself: Prometheus metrics + a log of every input it saw."""
+
 import threading
 from datetime import UTC, datetime
 from pathlib import Path

@@ -1,4 +1,5 @@
 """Generic training + experiment tracking. Works with ANY BaseDataset + ModelAdapter."""
+
 import logging
 import subprocess
 
@@ -44,12 +45,14 @@ def train_and_track(
     _ensure_experiment(experiment or dataset.name)
 
     with mlflow.start_run(run_name=model.name) as run:
-        mlflow.set_tags({
-            "model": model.name,
-            "dataset": dataset.name,
-            "data_fingerprint": dataset.fingerprint(),
-            "git_commit": _git_commit(),
-        })
+        mlflow.set_tags(
+            {
+                "model": model.name,
+                "dataset": dataset.name,
+                "data_fingerprint": dataset.fingerprint(),
+                "git_commit": _git_commit(),
+            }
+        )
         mlflow.log_params(model.params())
 
         model.fit(splits)
@@ -61,6 +64,10 @@ def train_and_track(
             raise RuntimeError(f"{type(model).__name__}.log_model() must return the model URI")
         mlflow.set_tag("model_uri", model_uri)
 
-        log.info("[%s] run=%s  %s", model.name, run.info.run_id[:8],
-                 "  ".join(f"{k}={v:.4f}" for k, v in metrics.items()))
+        log.info(
+            "[%s] run=%s  %s",
+            model.name,
+            run.info.run_id[:8],
+            "  ".join(f"{k}={v:.4f}" for k, v in metrics.items()),
+        )
         return run.info.run_id

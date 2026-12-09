@@ -1,4 +1,5 @@
 """Generic monitoring tasks. Every project reuses them."""
+
 from pathlib import Path
 
 import pandas as pd
@@ -14,8 +15,9 @@ def check_drift(
 ) -> DriftResult:
     result = detect_drift(reference, current, report_path, share_threshold)
     logger = get_run_logger()
-    logger.info("Drifted columns: %.0f%% (alarm at %.0f%%)",
-                result.share * 100, share_threshold * 100)
+    logger.info(
+        "Drifted columns: %.0f%% (alarm at %.0f%%)", result.share * 100, share_threshold * 100
+    )
     if result.drifted:
         logger.warning("DATA DRIFT in: %s", ", ".join(result.drifted_columns))
     logger.info("Report: %s", result.report_path)
