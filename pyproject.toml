@@ -1,0 +1,35 @@
+[project]
+name = "mlops-platform"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "JNFernandes", email = "joaofernandes2080@gmail.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "pandas>=3.1.2",
+    "pydantic-settings>=2.16.4",
+    "scikit-learn>=1.9.1",
+]
+
+[project.scripts]
+mlops-platform = "mlops_platform:main"
+
+[build-system]
+requires = ["uv_build>=0.11.21,<0.12.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+# E/F = errors, I = import sorting, UP = modern syntax, B = common bugs
+select = ["E", "F", "I", "UP", "B"]
