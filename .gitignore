@@ -17,3 +17,5 @@ mlruns/
 mlartifacts/
 data/processed/
 .env
+
+data/monitoring/

@@ -1,7 +1,8 @@
 """Prediction API: serves whatever model is @champion in the MLflow registry.
 
-Run:   uv run uvicorn mlops_platform.serving.app:app --port 8000
-Docs:  http://127.0.0.1:8000/docs
+Run:     uv run uvicorn mlops_platform.serving.app:app --port 8000
+Docs:    http://127.0.0.1:8000/docs
+Metrics: http://127.0.0.1:8000/metrics
 """
 import asyncio
 import logging
@@ -13,10 +14,19 @@ from typing import Any
 import mlflow
 import pandas as pd
 from fastapi import FastAPI, HTTPException
+from prometheus_client import make_asgi_app
 from pydantic import BaseModel, Field
 
 from mlops_platform.config import settings
 from mlops_platform.core.registry import champion_uri, champion_version
+from mlops_platform.serving.metrics import (
+    LATENCY,
+    MODEL_VERSION,
+    PREDICTIONS,
+    REQUESTS,
+    ROWS,
+    InferenceLog,
+)
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s | %(message)s")
 log = logging.getLogger("mlops_platform.serving")
@@ -43,6 +53,7 @@ class ChampionHolder:
         with self._lock:
             self.model, self.version, self.uri = model, version, uri
             self.loaded_at = datetime.now(UTC).isoformat(timespec="seconds")
+        MODEL_VERSION.set(float(version))
         log.info("Serving %s v%s (%s)", self.model_name, version, uri)
         return True
 
@@ -55,6 +66,7 @@ class ChampionHolder:
 
 
 holder = ChampionHolder(settings.serve_model_name)
+inference_log = InferenceLog(settings.monitoring_dir / settings.serve_model_name / "inference.csv")
 
 
 async def watch_champion(every: int) -> None:
@@ -79,6 +91,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="MLOps Platform: prediction API", lifespan=lifespan)
+app.mount("/metrics", make_asgi_app())  # Prometheus scrapes this
 
 
 class PredictRequest(BaseModel):
@@ -113,16 +126,25 @@ def model_info() -> dict:
 @app.post("/predict", response_model=PredictResponse)
 def predict(request: PredictRequest) -> PredictResponse:
     df = pd.DataFrame(request.records)
-    try:
-        preds, version = holder.predict(df)
-    except HTTPException:
-        raise
-    except Exception as e:  # wrong columns/types -> MLflow schema enforcement fails
-        raise HTTPException(422, f"Invalid input: {e}") from e
+    with LATENCY.time():
+        try:
+            preds, version = holder.predict(df)
+        except HTTPException:
+            REQUESTS.labels(status="unavailable").inc()
+            raise
+        except Exception as e:  # wrong columns/types -> MLflow schema enforcement fails
+            REQUESTS.labels(status="invalid_input").inc()
+            raise HTTPException(422, f"Invalid input: {e}") from e
+
+    predictions = pd.Series(preds).tolist()
+    REQUESTS.labels(status="ok").inc()
+    ROWS.labels(model_version=version).inc(len(predictions))
+    for p in predictions:
+        PREDICTIONS.labels(prediction=str(p)).inc()
+    inference_log.append(df, predictions, version)
+
     return PredictResponse(
-        model_name=holder.model_name,
-        model_version=version,
-        predictions=pd.Series(preds).tolist(),
+        model_name=holder.model_name, model_version=version, predictions=predictions
     )
 
 

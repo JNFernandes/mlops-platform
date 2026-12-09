@@ -22,5 +22,9 @@ class Settings(BaseSettings):
     serve_model_name: str = "breast_cancer"  # which registered model the API serves
     serve_reload_seconds: int = 30           # how often to check for a new champion
 
+    # Monitoring
+    monitoring_dir: Path = ROOT / "data" / "monitoring"
+    drift_share_threshold: float = 0.3  # drift alarm if >30% of columns drifted
+
 
 settings = Settings()

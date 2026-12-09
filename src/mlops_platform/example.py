@@ -18,6 +18,10 @@ from mlops_platform.datasets.tabular import TabularDataset, TabularSpec
 from mlops_platform.models.sklearn_model import SklearnModel
 from mlops_platform.pipelines.training import run_training
 
+from datetime import datetime
+
+from mlops_platform.config import settings
+from mlops_platform.pipelines.monitoring import check_drift
 
 def load_breast_cancer_df() -> pd.DataFrame:
     df = load_breast_cancer(as_frame=True).frame
@@ -51,10 +55,31 @@ def breast_cancer_training(metric: str = "f1", min_delta: float = 0.0) -> None:
     print(result)
 
 
+@flow(name="breast-cancer-monitoring", log_prints=True)
+def breast_cancer_monitoring(window: int = 100, retrain_on_drift: bool = True) -> None:
+    """Compare the latest production inputs with the training data; retrain if they drifted."""
+    log_path = settings.monitoring_dir / dataset.name / "inference.csv"
+    if not log_path.exists():
+        print("No production traffic logged yet, nothing to check")
+        return
+
+    target = dataset.spec.target
+    reference = pd.read_csv(dataset.train_path).drop(columns=[target])
+    current = pd.read_csv(log_path).tail(window)  # most recent requests only
+
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    report = settings.monitoring_dir / dataset.name / f"drift-{stamp}.html"
+    result = check_drift(reference, current, report, settings.drift_share_threshold)
+
+    if result.drifted and retrain_on_drift:
+        print("Drift detected: starting the training flow")
+        breast_cancer_training()
+
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(levelname)s | %(message)s")
     if "serve" in sys.argv:
-        # Long-running process: runs the flow every night at 02:00, plus on-demand from the UI
         breast_cancer_training.serve(name="nightly", cron="0 2 * * *")
+    elif "monitor" in sys.argv:
+        breast_cancer_monitoring()
     else:
         breast_cancer_training()
