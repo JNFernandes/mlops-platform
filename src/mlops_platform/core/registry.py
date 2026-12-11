@@ -80,8 +80,14 @@ def promote_best(
     metric: str,
     higher_is_better: bool = True,
     min_delta: float = 0.0,
+    champion_score: float | None = None,
 ) -> GateResult:
-    """Register the best of `run_ids` and promote it if it beats the champion."""
+    """Register the best of `run_ids` and promote it if it beats the champion.
+
+    champion_score: the champion's score on THIS batch's test data. Pass it when the test
+    data changed since the champion was trained (e.g. retraining on newer months);
+    otherwise the champion's score from its own training run is used.
+    """
     client = _client()
 
     # 1. Challenger = best run of this batch
@@ -102,7 +108,8 @@ def promote_best(
 
     # 2. Compare with the champion
     champ = _current_champion(client, model_name)
-    champ_score = None
+    rescored = champion_score is not None
+    champ_score = champion_score
     if champ is None:
         promoted, reason = True, "no champion yet"
     else:
@@ -110,9 +117,12 @@ def promote_best(
         if champ_run_id is None:
             raise RuntimeError(f"Cannot find the training run of champion v{champ.version}")
         champ_run = client.get_run(champ_run_id)
-        champ_score = champ_run.data.metrics.get(metric)
-        if champ_run.data.tags.get("data_fingerprint") != best.data.tags.get("data_fingerprint"):
-            log.warning("Champion was trained on different data: scores may not be comparable")
+        if not rescored:
+            champ_score = champ_run.data.metrics.get(metric)
+            if champ_run.data.tags.get("data_fingerprint") != best.data.tags.get(
+                "data_fingerprint"
+            ):
+                log.warning("Champion was trained on different data: scores may not be comparable")
         if champ_score is None:
             promoted, reason = True, f"champion has no '{metric}'"
         else:
@@ -121,6 +131,7 @@ def promote_best(
             reason = (
                 f"{metric} {score:.4f} vs champion v{champ.version} {champ_score:.4f} "
                 f"(gain {gain:+.4f}, needed > {min_delta})"
+                + (" [champion re-scored on the same test data]" if rescored else "")
             )
 
     # 3. Decide, and record the decision on the version itself

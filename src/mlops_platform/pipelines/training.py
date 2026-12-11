@@ -3,6 +3,8 @@
 prepare_data -> train_candidate (x N) -> gate
 """
 
+from collections.abc import Callable
+
 from prefect import get_run_logger, task
 from prefect.cache_policies import NO_CACHE
 
@@ -31,10 +33,15 @@ def train_candidate(dataset: BaseDataset, splits: DataSplits, model: ModelAdapte
 
 @task(cache_policy=NO_CACHE)
 def gate(
-    run_ids: list[str], model_name: str, metric: str, higher_is_better: bool, min_delta: float
+    run_ids: list[str],
+    model_name: str,
+    metric: str,
+    higher_is_better: bool,
+    min_delta: float,
+    champion_score: float | None = None,
 ) -> GateResult:
     """Champion/challenger decision."""
-    result = promote_best(run_ids, model_name, metric, higher_is_better, min_delta)
+    result = promote_best(run_ids, model_name, metric, higher_is_better, min_delta, champion_score)
     verdict = "PROMOTED" if result.promoted else "REJECTED"
     get_run_logger().info("%s v%s: %s", verdict, result.version, result.reason)
     return result
@@ -47,8 +54,17 @@ def run_training(
     higher_is_better: bool = True,
     min_delta: float = 0.0,
     model_name: str | None = None,
+    score_champion: Callable[[DataSplits], float] | None = None,
 ) -> GateResult:
-    """The standard training sequence. Call it from inside a project's @flow."""
+    """The standard training sequence. Call it from inside a project's @flow.
+
+    score_champion: optional function that scores the CURRENT champion on the new splits'
+    test data, so the gate compares champion and challengers on the same data. Use it
+    when retraining on newer data (the champion's old score came from an older test set).
+    """
     splits = prepare_data(dataset)
     run_ids = [train_candidate(dataset, splits, model) for model in candidates]
-    return gate(run_ids, model_name or dataset.name, metric, higher_is_better, min_delta)
+    champion_score = score_champion(splits) if score_champion is not None else None
+    return gate(
+        run_ids, model_name or dataset.name, metric, higher_is_better, min_delta, champion_score
+    )
