@@ -12,10 +12,11 @@ from typing import Any
 
 @dataclass
 class DataSplits:
-    """Where the prepared data ended up. Paths can be CSVs, folders, manifests..."""
+    """Where the prepared data ended up. Paths can be CSVs, Parquet files, folders..."""
 
     train: Path
     test: Path
+    validation: Path | None = None
 
 
 class BaseDataset(ABC):

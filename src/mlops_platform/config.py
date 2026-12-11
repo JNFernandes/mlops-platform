@@ -1,10 +1,26 @@
-"""Platform-wide settings. Nothing dataset-specific lives here."""
+"""Platform-wide settings. Nothing dataset-specific lives here.
+
+Paths are relative to the PROJECT that uses the platform: the nearest folder, from where
+you run the code upwards, that contains a pyproject.toml. Running inside mlops-platform
+gives the platform's folder; running inside predictive-maintenance gives that project's
+folder. Any value can be overridden with an MLP_* environment variable.
+"""
 
 from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-ROOT = Path(__file__).resolve().parents[2]
+
+def find_project_root(start: Path | None = None) -> Path:
+    """Walk up from `start` (default: the current folder) to the first pyproject.toml."""
+    start = (start or Path.cwd()).resolve()
+    for folder in [start, *start.parents]:
+        if (folder / "pyproject.toml").exists():
+            return folder
+    return start
+
+
+ROOT = find_project_root()
 
 
 class Settings(BaseSettings):
